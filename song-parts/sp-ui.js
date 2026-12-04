@@ -247,7 +247,7 @@ function forceRefreshPositions(){
 }
 
 /* ================= live position update ================= */
-function updateStageAndTopview(t){
+function updateStageAndTopview(t, singing){
   const groups={};
   const poses=data.members.map((_,i)=>{
     const pos=posOf(i,t);
@@ -266,7 +266,7 @@ function updateStageAndTopview(t){
       el.dataset.key=key;
     }
     el.style.zIndex=10+row;
-    el.classList.toggle('active', activeMarks.has(i) || isActive(i,t));
+    el.classList.toggle('active', singing[i]);
   });
   tvPeople.querySelectorAll('.tvm').forEach(el=>{
     const i=+el.dataset.i, {col,row}=poses[i];
@@ -279,7 +279,7 @@ function updateStageAndTopview(t){
       el.dataset.pos=key;
     }
     el.style.zIndex=10+row;
-    el.classList.toggle('active', activeMarks.has(i) || isActive(i,t));
+    el.classList.toggle('active', singing[i]);
   });
 }
 
@@ -468,13 +468,24 @@ function renderForm(){
 
 /* ================= live loop ================= */
 let lastLyricHTML=null, lastRenderedMediaTime=0;
+function setTextIfChanged(el,value){ if(el.textContent!==value) el.textContent=value; }
 function frame(){
+  // Always use the actual media clock, not accumulated animation frame time.
+  requestAnimationFrame(frame);
   const t=media.currentTime||0;
   if(!media.seeking) lastRenderedMediaTime=t;
-  document.getElementById('cur').textContent=fmtT(t);
-  if(mediaReady && !seek.matches(':active')) seek.value=t;
-  const vals=data.members.map((_,i)=>sungUpTo(i,t)+
-    (activeMarks.has(i)?Math.max(0,t-activeMarks.get(i)):0));
+  setTextIfChanged(document.getElementById('cur'),fmtT(t));
+  if(mediaReady && !seek.matches(':active') && +seek.value!==Math.round(t*10)/10) seek.value=t;
+  const vals=data.members.map((_,i)=>activeMarks.has(i)?Math.max(0,t-activeMarks.get(i)):0);
+  const singing=data.members.map((_,i)=>activeMarks.has(i));
+  const nowLy=[];
+  let nextSeg=null;
+  for(const g of data.segments){
+    if(!data.members[g.m]) continue;
+    vals[g.m]+=Math.max(0,Math.min(g.e,t)-g.s);
+    if(t>=g.s && t<g.e){ singing[g.m]=true; if(g.lyric) nowLy.push(g); }
+    if(g.s>t && g.lyric && (!nextSeg || g.s<nextSeg.s)) nextSeg=g;
+  }
   const maxTotal=Math.max(1,...vals);
   const order=data.order.slice();
   if(data.rankMode){
@@ -483,23 +494,21 @@ function frame(){
   }
   document.querySelectorAll('.barrow').forEach(r=>{
     const i=+r.dataset.i, v=vals[i];
-    r.querySelector('.fill').style.width=(v/maxTotal*100)+'%';
-    r.querySelector('.bval').textContent=v.toFixed(1)+'s';
-    r.classList.toggle('active',activeMarks.has(i) || isActive(i,t));
+    const fill=r.querySelector('.fill'), width=Number((v/maxTotal*100).toFixed(3))+'%';
+    if(fill.style.width!==width) fill.style.width=width;
+    setTextIfChanged(r.querySelector('.bval'),v.toFixed(1)+'s');
+    r.classList.toggle('active',singing[i]);
     const rank=order.indexOf(i);
     if(+r.dataset.rank!==rank){ r.style.top=(rank*31)+'px'; r.dataset.rank=rank; }
   });
   /* 歌詞:現在唱的(成員色)+ 下一句(半透明) */
-  const nowLy=data.segments.filter(g=>t>=g.s && t<g.e && g.lyric);
-  const nextSeg=data.segments.find(g=>g.s>t && g.lyric);
   let ly=nowLy.map(g=>
     `<div class="lyric-now" style="color:${data.members[g.m].color}">${esc(g.lyric)}</div>`).join('');
   if(nextSeg) ly+=`<div class="lyric-next" style="color:${data.members[nextSeg.m].color}">${esc(nextSeg.lyric)}</div>`;
   if(ly!==lastLyricHTML){ document.getElementById('lyricBox').innerHTML=ly; lastLyricHTML=ly; }
   document.querySelectorAll('.member').forEach(d=>
-    d.classList.toggle('active',activeMarks.has(+d.dataset.i) || isActive(+d.dataset.i,t)));
-  updateStageAndTopview(t);
-  requestAnimationFrame(frame);
+    d.classList.toggle('active',singing[+d.dataset.i]));
+  updateStageAndTopview(t,singing);
 }
 requestAnimationFrame(frame);
 
@@ -563,7 +572,7 @@ markButtonsEl.addEventListener('click',e=>{
   }
 });
 // Seeking while recording should not include the skipped portion of the song.
-media.addEventListener('seeking',()=>{
+onMedia('seeking',()=>{
   if(activeMarks.size) stopAllMarks(lastRenderedMediaTime);
 });
 function renderSegs(){
