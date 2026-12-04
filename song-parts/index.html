@@ -6,7 +6,7 @@
 <title>歌唱分配計時</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@300;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="song-parts.css?v=20261116a">
+<link rel="stylesheet" href="song-parts.css?v=20261204a">
 </head>
 <body>
 <div id="bgLayer" aria-hidden="true"><div class="bgblur"></div><div class="bgfit"></div></div>
@@ -79,6 +79,7 @@
           <button class="btn small" id="memPlus">＋</button>
         </div>
       </div>
+      <div class="quick" style="margin-bottom:10px"><button class="btn small" id="saveRosterBtn">儲存成員模板</button></div>
       <div class="members" id="members"></div>
     </div>
 
@@ -96,7 +97,7 @@
     </div>
 
     <div class="panel collapsible" data-ckey="seg">
-      <div class="chead"><h2>段落分配</h2><button class="tbtn ctoggle">收起</button></div>
+      <div class="chead"><h2>段落分配</h2><div class="quick"><button class="tbtn" id="clearSegBtn">清空計時</button><button class="tbtn ctoggle">收起</button></div></div>
       <div class="cbody">
       <div class="tablewrap"><table>
         <thead><tr><th>成員</th><th>開始</th><th>結束</th><th>歌詞</th><th></th><th></th></tr></thead>
@@ -173,7 +174,7 @@
       <button class="btn" id="importBtn">匯入備份</button>
     </div>
     <div id="songList"></div>
-    <div class="hint">儲存內容:兩頁標註+成員設定+<b>音檔(存於此裝置)</b>。匯出備份為 JSON 檔,<b>不含音檔</b>,可轉移到其他裝置後重選音檔。<br><span class="mono" style="opacity:.6">版本 20261116a</span></div>
+    <div class="hint">儲存內容:兩頁標註+成員設定+<b>音檔(存於此裝置)</b>。匯出備份為 JSON 檔,<b>不含音檔</b>,可轉移到其他裝置後重選音檔。<br><span class="mono" style="opacity:.6">版本 20261204a</span></div>
   </div>
 </div>
 
@@ -200,6 +201,7 @@
   <div class="sheet">
     <h3>新建方案</h3>
     <div class="hint" style="margin:0">是否保存正在編輯的方案?</div>
+    <div><label for="npRoster">新方案成員</label><select id="npRoster"><option value="current">沿用目前成員</option><option value="blank">預設空白成員</option></select></div>
     <div class="row">
       <button class="btn" id="npYes">是,保存後新建</button>
       <button class="btn" id="npNo">否,直接新建</button>
@@ -218,6 +220,9 @@
         <button class="btn" id="bgImgRm">移除背景圖</button>
       </div>
     </div>
+    <button class="btn" id="themeAllBtn">將目前背景套用到所有歌曲方案</button>
+    <div class="hint">套用後，新建方案也會沿用此背景。修改目前背景後，按此按鈕可更新所有方案；「復原個別背景」會取消共用設定。</div>
+    <button class="tbtn" id="themeAllRm">復原個別背景</button>
     <button class="btn" id="themeClose">完成</button>
   </div>
 </div>
@@ -236,9 +241,9 @@
   </div>
 </div>
 
-<script src="sp-core.js?v=20261116a"></script>
-<script src="sp-media.js?v=20261116a"></script>
-<script src="sp-ui.js?v=20261116a"></script>
-<script src="sp-features.js?v=20261116a"></script>
+<script src="sp-core.js?v=20261204a"></script>
+<script src="sp-media.js?v=20261204a"></script>
+<script src="sp-ui.js?v=20261204a"></script>
+<script src="sp-features.js?v=20261204a"></script>
 </body>
 </html>

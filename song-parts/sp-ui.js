@@ -115,6 +115,7 @@ function openMember(i){
   const m=data.members[i];
   memSheet.innerHTML=`
     <h3>成員設定</h3>
+    <div><label>從角色卡選擇</label><select id="mCard"><option value="">選擇已有角色</option></select></div>
     <div><label>名稱</label><input type="text" id="mName" value="${esc(m.name)}" maxlength="20"></div>
     <div><label>顏色(16色,同時用於俯視圖色條)</label>
       <div class="swatches">${PALETTE.map(c=>
@@ -124,8 +125,27 @@ function openMember(i){
         <button class="btn" id="mPhoto">上載照片</button>
         ${m.img?'<button class="btn" id="mPhotoRm">移除照片</button>':''}
       </div></div>
-    <button class="btn" id="mClose">完成</button>`;
+    <div class="row"><button class="btn" id="mSaveCard">儲存為角色卡</button><button class="btn" id="mClose">完成</button></div>`;
   memOverlay.classList.add('open');
+  const cards=availableCharacters();
+  const cardSelect=memSheet.querySelector('#mCard');
+  cards.forEach((c,j)=>cardSelect.add(new Option(c.name, String(j))));
+  cardSelect.onchange=()=>{
+    if(cardSelect.value==='') return;
+    const c=cards[+cardSelect.value];
+    data.members[i]={name:c.name,color:c.color,img:c.img||null};
+    persist(); renderAll(); openMember(i);
+  };
+  memSheet.querySelector('#mSaveCard').onclick=()=>{
+    const name=memSheet.querySelector('#mName').value.trim();
+    if(name) m.name=name;
+    lib.characters=lib.characters||[];
+    const idx=lib.characters.findIndex(c=>c.name===m.name);
+    const card={name:m.name,color:m.color,img:m.img||null};
+    if(idx>=0) lib.characters[idx]=card; else lib.characters.push(card);
+    persist(); persistLib(); renderAll(); openMember(i);
+    alert(`已儲存「${card.name}」角色卡。`);
+  };
   memSheet.querySelector('#mName').onchange=e=>{
     m.name=e.target.value.trim()||m.name; persist(); renderAll();
   };
@@ -140,6 +160,17 @@ function openMember(i){
   memSheet.querySelector('#mClose').onclick=()=>memOverlay.classList.remove('open');
 }
 memOverlay.addEventListener('click',e=>{ if(e.target===memOverlay) memOverlay.classList.remove('open'); });
+
+function availableCharacters(){
+  const byName=new Map();
+  for(const song of lib.songs||[]) for(const member of song.snap?.members||[])
+    if(member.name && !byName.has(member.name)) byName.set(member.name,member);
+  for(const roster of lib.rosters||[]) for(const member of roster.members||[])
+    if(member.name) byName.set(member.name,member);
+  for(const member of lib.characters||[])
+    if(member.name) byName.set(member.name,member);
+  return [...byName.values()].map(c=>({name:c.name,color:c.color||PALETTE[0],img:c.img||null}));
+}
 
 /* ================= bars ================= */
 const barsEl=document.getElementById('bars');
