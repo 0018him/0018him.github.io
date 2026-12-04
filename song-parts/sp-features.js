@@ -26,6 +26,7 @@ document.getElementById('saveNewBtn').onclick=async ()=>{
 async function loadSong(id, autoplay){
   const s=lib.songs.find(x=>x.id===id); if(!s) return false;
   stopAllMarks(nowT());
+  const loadId=clearMediaSource(); curBlob=null;
   const sn=normalizeData(JSON.parse(JSON.stringify(s.snap)));
   data.members=sn.members; data.segments=sn.segments; data.formations=sn.formations; data.order=sn.order;
   if(sn.theme && sn.theme.bg) data.theme.bg=sn.theme.bg;
@@ -38,12 +39,15 @@ async function loadSong(id, autoplay){
     try{ data.theme.img=await idb.get('global-bg')||null; }
     catch(e){ data.theme.img=null; }
   }
+  if(loadId!==mediaLoadId) return false;
   currentSongId=id;
   persist(); applyTheme(); renderAll();
   try{
     const blob=await loadAudio(id);
+    if(loadId!==mediaLoadId) return false;
     if(blob){ setMediaBlob(blob, s.name+'(儲存庫音檔)', autoplay); return true; }
   }catch(e){}
+  if(loadId!==mediaLoadId) return false;
   document.getElementById('fileHint').textContent=
     `已載入「${s.name}」的標註,但此歌曲沒有儲存音檔,請手動選擇音樂檔。`;
   return false;
@@ -330,6 +334,7 @@ async function saveCurrentPlan(){
 }
 async function resetPlan(){
   discardAllMarks();
+  clearMediaSource();
   const choice=document.getElementById('npRoster').value;
   const roster=choice.startsWith('roster-')?(lib.rosters||[])[+choice.slice(7)]:null;
   const members=roster?.members||(choice==='current'?data.members:null);
@@ -343,7 +348,6 @@ async function resetPlan(){
     try{ data.theme.img=await idb.get('global-bg')||null; }catch(e){}
   }
   currentSongId=null; plPos=null; curBlob=null;
-  media.pause(); media.removeAttribute('src'); media.load();
   mediaReady=false; playBtn.disabled=true; seek.disabled=true; seek.value=0;
   renderMarkButtons();
   playBtn.textContent='播放';
