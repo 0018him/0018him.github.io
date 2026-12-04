@@ -6,7 +6,7 @@
 <title>歌唱分配計時</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@300;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="song-parts.css?v=20261204a">
+<link rel="stylesheet" href="song-parts.css?v=20261204b">
 </head>
 <body>
 <div id="bgLayer" aria-hidden="true"><div class="bgblur"></div><div class="bgfit"></div></div>
@@ -25,6 +25,7 @@
   <!-- player -->
   <div class="panel player" id="playerPanel">
     <video id="media" playsinline></video>
+    <audio id="audioMedia" preload="metadata" hidden></audio>
     <div class="row">
       <button class="btn" id="loadBtn">選擇<span class="lbl-long">音樂/影片</span>檔<span class="lbl-short">案</span></button>
       <button class="btn primary" id="playBtn" disabled>播放</button>
@@ -174,7 +175,7 @@
       <button class="btn" id="importBtn">匯入備份</button>
     </div>
     <div id="songList"></div>
-    <div class="hint">儲存內容:兩頁標註+成員設定+<b>音檔(存於此裝置)</b>。匯出備份為 JSON 檔,<b>不含音檔</b>,可轉移到其他裝置後重選音檔。<br><span class="mono" style="opacity:.6">版本 20261204a</span></div>
+    <div class="hint">儲存內容:兩頁標註+成員設定+<b>音檔(存於此裝置)</b>。匯出備份為 JSON 檔,<b>不含音檔</b>,可轉移到其他裝置後重選音檔。<br><span class="mono" style="opacity:.6">版本 20261204b</span></div>
   </div>
 </div>
 
@@ -241,9 +242,9 @@
   </div>
 </div>
 
-<script src="sp-core.js?v=20261204a"></script>
-<script src="sp-media.js?v=20261204a"></script>
-<script src="sp-ui.js?v=20261204a"></script>
-<script src="sp-features.js?v=20261204a"></script>
+<script src="sp-core.js?v=20261204b"></script>
+<script src="sp-media.js?v=20261204b"></script>
+<script src="sp-ui.js?v=20261204b"></script>
+<script src="sp-features.js?v=20261204b"></script>
 </body>
 </html>
