@@ -9,6 +9,7 @@ function snapshot(){
   }));
 }
 async function saveThemeImg(id){
+  if(lib.globalTheme) return; // Keep each song's original background for restoring later.
   try{
     if(data.theme.img) await idb.put('bg-'+id, data.theme.img);
     else await idb.del('bg-'+id);
@@ -32,6 +33,11 @@ async function loadSong(id, autoplay){
     const bg=await idb.get('bg-'+id);
     data.theme.img=(typeof bg==='string')?bg:null;
   }catch(e){ data.theme.img=null; }
+  if(lib.globalTheme){
+    data.theme.bg=lib.globalTheme.bg;
+    try{ data.theme.img=await idb.get('global-bg')||null; }
+    catch(e){ data.theme.img=null; }
+  }
   currentSongId=id;
   persist(); applyTheme(); renderAll();
   try{
@@ -60,7 +66,10 @@ function renderSongs(){
     };
     d.querySelector('[data-f=save]').onclick=async ()=>{
       if(!confirm(`用目前內容覆蓋「${s.name}」?`)) return;
-      s.snap=snapshot(); currentSongId=s.id; persistLib();
+      const oldBg=s.snap.theme?.bg;
+      s.snap=snapshot();
+      if(lib.globalTheme && oldBg) s.snap.theme.bg=oldBg;
+      currentSongId=s.id; persistLib();
       await saveThemeImg(s.id);
       if(curBlob){ try{ await saveAudio(s.id, curBlob, curName); }catch(e){ alert(audioSaveErrorMsg(e)); } }
     };
@@ -156,11 +165,16 @@ function renderPlaylist(){
 }
 
 /* ================= export / import ================= */
-document.getElementById('exportBtn').onclick=()=>{
+document.getElementById('exportBtn').onclick=async ()=>{
   stopAllMarks(nowT());
+  let globalThemeImg=null;
+  if(lib.globalTheme){
+    try{ globalThemeImg=await idb.get('global-bg')||null; }
+    catch(e){ alert('共用背景讀取失敗，請稍後再匯出。'); return; }
+  }
   const payload={ app:'song-parts', ver:5, exportedAt:new Date().toISOString(),
     data:{members:data.members,segments:data.segments,formations:data.formations,order:data.order,theme:data.theme},
-    lib };
+    lib, globalThemeImg };
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
@@ -169,7 +183,7 @@ document.getElementById('exportBtn').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 };
 const importInput=makeInput('.json,application/json', f=>{
-  f.text().then(txt=>{
+  f.text().then(async txt=>{
     try{
       const o=JSON.parse(txt);
       if(o.app!=='song-parts' || !o.data) throw new Error('bad');
@@ -179,6 +193,13 @@ const importInput=makeInput('.json,application/json', f=>{
       lib=o.lib||{songs:[]};
       lib.playlist=lib.playlist||{ids:[],mode:'single-stop'};
       lib.playlist.ids=lib.playlist.ids.filter(id=>lib.songs.some(s=>s.id===id));
+      if(lib.globalTheme){
+        if(typeof o.globalThemeImg==='string') await idb.put('global-bg',o.globalThemeImg);
+        else if(typeof data.theme.img==='string') await idb.put('global-bg',data.theme.img);
+        else await idb.del('global-bg');
+        data.theme.bg=lib.globalTheme.bg;
+        data.theme.img=await idb.get('global-bg')||null;
+      }else await idb.del('global-bg');
       plPos=null;
       persist(); persistLib();
       applyTheme(); renderAll(); renderSongs(); renderPlaylist();
@@ -270,7 +291,22 @@ document.getElementById('scApply').onclick=()=>{
 
 /* ================= 新建方案 ================= */
 const newOverlay=document.getElementById('newOverlay');
-document.getElementById('newPlanBtn').onclick=()=> newOverlay.classList.add('open');
+document.getElementById('saveRosterBtn').onclick=()=>{
+  const name=prompt('成員模板名稱:',`模板 ${(lib.rosters||[]).length+1}`);
+  if(!name||!name.trim()) return;
+  lib.rosters=lib.rosters||[];
+  lib.rosters.push({name:name.trim(),members:data.members.map(m=>({...m})),order:data.order.slice()});
+  persistLib();
+  alert(`已儲存成員模板「${name.trim()}」。`);
+};
+function refreshRosterChoices(){
+  const select=document.getElementById('npRoster');
+  select.innerHTML='<option value="current">沿用目前成員</option><option value="blank">預設空白成員</option>';
+  (lib.rosters||[]).forEach((r,i)=>select.add(new Option(r.name,`roster-${i}`)));
+}
+document.getElementById('newPlanBtn').onclick=()=>{
+  refreshRosterChoices(); newOverlay.classList.add('open');
+};
 document.getElementById('npBack').onclick=()=> newOverlay.classList.remove('open');
 newOverlay.addEventListener('click',e=>{ if(e.target===newOverlay) newOverlay.classList.remove('open'); });
 
@@ -278,7 +314,10 @@ async function saveCurrentPlan(){
   stopAllMarks(nowT());
   if(currentSongId && lib.songs.some(s=>s.id===currentSongId)){
     const s=lib.songs.find(x=>x.id===currentSongId);
-    s.snap=snapshot(); persistLib();
+    const oldBg=s.snap.theme?.bg;
+    s.snap=snapshot();
+    if(lib.globalTheme && oldBg) s.snap.theme.bg=oldBg;
+    persistLib();
     await saveThemeImg(s.id);
     if(curBlob){ try{ await saveAudio(s.id,curBlob,curName); }catch(e){ alert(audioSaveErrorMsg(e)); } }
   } else {
@@ -289,11 +328,20 @@ async function saveCurrentPlan(){
   }
   renderSongs(); renderPlaylist();
 }
-function resetPlan(){
+async function resetPlan(){
   discardAllMarks();
-  data.members=Array.from({length:7},(_,i)=>({name:`成員 ${i+1}`,img:null,color:PALETTE[i%14]}));
-  data.segments=[]; data.formations=[]; data.order=[]; fixOrder(data);
+  const choice=document.getElementById('npRoster').value;
+  const roster=choice.startsWith('roster-')?(lib.rosters||[])[+choice.slice(7)]:null;
+  const members=roster?.members||(choice==='current'?data.members:null);
+  data.members=members?members.map(m=>({...m})):
+    Array.from({length:7},(_,i)=>({name:`成員 ${i+1}`,img:null,color:PALETTE[i%14]}));
+  data.segments=[]; data.formations=[];
+  data.order=roster?roster.order.slice():(choice==='current'?data.order.slice():[]); fixOrder(data);
   data.theme={bg:'#1b1d22',img:null};
+  if(lib.globalTheme){
+    data.theme.bg=lib.globalTheme.bg;
+    try{ data.theme.img=await idb.get('global-bg')||null; }catch(e){}
+  }
   currentSongId=null; plPos=null; curBlob=null;
   media.pause(); media.removeAttribute('src'); media.load();
   mediaReady=false; playBtn.disabled=true; seek.disabled=true; seek.value=0;
@@ -306,10 +354,17 @@ function resetPlan(){
 }
 document.getElementById('npYes').onclick=async ()=>{
   newOverlay.classList.remove('open');
-  await saveCurrentPlan(); resetPlan();
+  await saveCurrentPlan(); await resetPlan();
 };
-document.getElementById('npNo').onclick=()=>{
-  newOverlay.classList.remove('open'); resetPlan();
+document.getElementById('npNo').onclick=async ()=>{
+  newOverlay.classList.remove('open'); await resetPlan();
+};
+
+document.getElementById('clearSegBtn').onclick=()=>{
+  if(!data.segments.length && !activeMarks.size) return;
+  if(!confirm('清空這個方案的所有演唱計時和歌詞段落？可按「復原」還原。')) return;
+  discardAllMarks(); data.segments=[];
+  persist(); renderSegs(); renderTicks();
 };
 
 /* ================= 摺疊面板 ================= */
@@ -351,6 +406,33 @@ const bgInput=makeInput('image/*', f=>{
 });
 document.getElementById('bgImgBtn').onclick=()=>{ bgInput.value=''; bgInput.click(); };
 document.getElementById('bgImgRm').onclick=()=>{ data.theme.img=null; persist(); applyTheme(); };
+document.getElementById('themeAllBtn').onclick=async ()=>{
+  if(!confirm('將目前背景套用到所有已儲存歌曲及新方案？原有各歌曲背景可於「復原個別背景」找回。')) return;
+  try{
+    if(data.theme.img) await idb.put('global-bg',data.theme.img);
+    else await idb.del('global-bg');
+    lib.globalTheme={bg:data.theme.bg};
+    persistLib(); persist();
+    alert('已套用共用背景。');
+  }catch(e){ alert('共用背景儲存失敗，請檢查裝置儲存空間。'); }
+};
+document.getElementById('themeAllRm').onclick=async ()=>{
+  if(!lib.globalTheme) return;
+  if(!confirm('取消共用背景？已儲存歌曲會恢復各自原本的背景。')) return;
+  delete lib.globalTheme; persistLib();
+  try{ await idb.del('global-bg'); }catch(e){}
+  if(currentSongId){
+    const song=lib.songs.find(s=>s.id===currentSongId);
+    if(song){
+      data.theme.bg=song.snap.theme?.bg||'#1b1d22';
+      try{ data.theme.img=await idb.get('bg-'+currentSongId)||null; }catch(e){ data.theme.img=null; }
+      persist(); applyTheme();
+    }
+  }else{
+    data.theme={bg:'#1b1d22',img:null};
+    persist(); applyTheme();
+  }
+};
 document.getElementById('themeClose').onclick=()=>themeOverlay.classList.remove('open');
 themeOverlay.addEventListener('click',e=>{ if(e.target===themeOverlay) themeOverlay.classList.remove('open'); });
 
