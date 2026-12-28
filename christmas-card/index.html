@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#234a37">
+  <meta name="description" content="點開信封，展開一封聖誕信。">
+  <title>聖誕卡</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", sans-serif;
+      color: #234331;
+      background: #234a37;
+      --cream: #fff8e8;
+      --gold: #edbf60;
+      --dark-red: #a02334;
+      --bright-red: #c53b48;
+      --envelope-width: min(79vw, 28rem);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button { font: inherit; }
+    button:focus-visible { outline: 3px solid #fff2c4; outline-offset: 5px; }
+
+    .card {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template: 1fr / minmax(0, 1fr);
+      align-items: center;
+      justify-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+        max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(109deg, #fff5da03 0 1px, transparent 1px 6px),
+        radial-gradient(ellipse at 49% 43%, #41664a, #27513b 52%, #173829 100%);
+    }
+
+    .card::before {
+      position: absolute;
+      z-index: -1;
+      inset: clamp(.5rem, 2.2vw, 1.25rem);
+      border: 1px solid #e7c87969;
+      border-radius: .75rem;
+      content: "";
+      pointer-events: none;
+    }
+
+    .envelope-button {
+      grid-area: 1 / 1;
+      position: relative;
+      display: block;
+      width: var(--envelope-width);
+      aspect-ratio: 1.62;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: .6rem;
+      background: #922337;
+      box-shadow: 0 1.3rem 3.25rem #0b211db0, 0 .35rem .6rem #220e1770;
+      color: #fff1cf;
+      cursor: pointer;
+      perspective: 1200px;
+      transform: translateY(-.75rem);
+      transition: box-shadow .25s, transform .25s;
+    }
+
+    [data-phase="closed"] .envelope-button:hover {
+      transform: translateY(-1.15rem);
+      box-shadow: 0 1.75rem 3.5rem #0b211daa, 0 .4rem .7rem #220e1770;
+    }
+
+    .envelope-button > span { position: absolute; display: block; }
+    .lining { inset: 0; border-radius: inherit; background: #8e2636; }
+    .lining::after {
+      content: "";
+      position: absolute;
+      inset: 4% 3%;
+      border-radius: .4rem;
+      background: repeating-linear-gradient(130deg, #f5d87a20 0 2px, transparent 2px 12px), #3c6247;
+    }
+
+    .pocket {
+      z-index: 3;
+      inset: 0;
+      border-radius: inherit;
+      clip-path: polygon(0 0, 50% 59%, 100% 0, 100% 100%, 0 100%);
+      background:
+        linear-gradient(34deg, transparent 49.5%, #7221335c 50%, #7221335c 50.3%, transparent 50.8%),
+        linear-gradient(146deg, transparent 49.5%, #7023325c 50%, #7023325c 50.4%, transparent 50.9%),
+        linear-gradient(155deg, #bd3743, #a12636 74%, #942333);
+    }
+
+    .flap {
+      z-index: 4;
+      inset: 0 0 auto;
+      height: 64%;
+      transform-origin: top;
+      transform-style: preserve-3d;
+      transition: transform .58s cubic-bezier(.4,0,.2,1);
+    }
+
+    .flap::before, .flap::after {
+      position: absolute;
+      inset: 0;
+      border-radius: .6rem .6rem 0 0;
+      clip-path: polygon(0 0, 100% 0, 99% 6%, 54% 96%, 50% 100%, 46% 96%, 1% 6%);
+      backface-visibility: hidden;
+      content: "";
+    }
+
+    .flap::before { background: linear-gradient(180deg, #ce4a53, #bc3344); }
+    .flap::after {
+      background: repeating-linear-gradient(130deg, #f1da841c 0 2px, transparent 2px 12px), #385e46;
+      transform: rotateX(180deg);
+    }
+
+    .envelope-button > .seal {
+      z-index: 6;
+      top: 61%;
+      left: 50%;
+      display: grid;
+      place-items: center;
+      width: clamp(2.8rem, 13vw, 4rem);
+      aspect-ratio: 1;
+      border: 2px solid #dfad56;
+      border-radius: 47% 52% 48% 52%;
+      background: radial-gradient(circle at 36% 28%, #ffdd83, #edbc60 59%, #ca8e3d);
+      box-shadow: inset 0 0 0 .2rem #ffe49970, 0 3px 9px #51212a80;
+      color: #764329;
+      transform: translate(-50%, -50%) rotate(-8deg);
+      transition: opacity .18s, transform .25s;
+    }
+
+    .seal::after {
+      width: 42%;
+      aspect-ratio: 1;
+      background: currentColor;
+      clip-path: polygon(50% 0, 59% 38%, 100% 50%, 59% 60%, 50% 100%, 40% 60%, 0 50%, 40% 38%);
+      content: "";
+    }
+
+    .stamp {
+      z-index: 5;
+      top: 11%;
+      right: 7%;
+      width: clamp(2.2rem, 11vw, 3.2rem);
+      aspect-ratio: .85;
+      border: 2px dashed #c0884e;
+      outline: .23rem solid #fae7ad;
+      background: #fae7ad;
+      transform: rotate(8deg);
+    }
+
+    .stamp::after {
+      position: absolute;
+      inset: 11% 12%;
+      background: #44613b;
+      clip-path: polygon(50% 4%, 73% 34%, 64% 34%, 83% 56%, 70% 56%, 93% 80%, 56% 80%, 56% 94%, 44% 94%, 44% 80%, 7% 80%, 30% 56%, 17% 56%, 36% 34%, 27% 34%);
+      content: "";
+    }
+
+    .open-label {
+      inset: auto 0 -3.25rem;
+      font-size: 1rem;
+      font-weight: 500;
+      letter-spacing: .14em;
+      transition: opacity .18s;
+    }
+
+    .insert {
+      z-index: 2;
+      inset: 8% 6% 1%;
+      border: 1px solid #ead7a9;
+      border-radius: .35rem;
+      background: repeating-linear-gradient(0deg, transparent 0 1.35rem, #c9ad6f2e 1.4rem 1.45rem), var(--cream);
+      box-shadow: 0 0 1rem #35181259;
+      opacity: 0;
+    }
+
+    [data-phase="opening"] .flap {
+      animation: lift-flap .55s ease-in-out both;
+    }
+
+    [data-phase="opening"] .seal,
+    [data-phase="opening"] .open-label,
+    [data-phase="opening"] .stamp { opacity: 0; }
+    [data-phase="opening"] .seal { transform: translate(-50%, -50%) rotate(10deg) scale(.72); }
+
+    [data-phase="opening"] .insert {
+      animation: slide-letter 1.05s cubic-bezier(.19,.65,.35,1) both;
+    }
+
+    @keyframes lift-flap {
+      0% { transform: rotateX(0); z-index: 4; }
+      49% { z-index: 4; }
+      50% { z-index: 1; }
+      100% { transform: rotateX(180deg); z-index: 1; }
+    }
+
+    @keyframes slide-letter {
+      0%, 35% { transform: translateY(0); opacity: 0; }
+      38% { opacity: 1; }
+      83%, 100% { transform: translateY(-87%); opacity: 1; }
+    }
+
+    .letter {
+      grid-area: 1 / 1;
+      position: relative;
+      z-index: 8;
+      width: min(100%, 36rem);
+      min-height: min(27rem, 65dvh);
+      padding: clamp(1.75rem, 7vw, 3.5rem);
+      border: 1px solid #f2d292;
+      border-radius: .45rem;
+      background: linear-gradient(142deg, #fffbed, #fcf1d9);
+      box-shadow: 0 1.3rem 3.5rem #061a1182;
+      overflow-wrap: anywhere;
+    }
+
+    .letter[hidden] { display: none; }
+    .letter::before {
+      position: absolute;
+      inset: .65rem;
+      border: 1px solid #b68a416b;
+      border-radius: .25rem;
+      content: "";
+      pointer-events: none;
+    }
+
+    .letter::after {
+      position: absolute;
+      top: .65rem;
+      left: 50%;
+      width: 3.2rem;
+      height: .18rem;
+      border-radius: .2rem;
+      background: #ae3340;
+      transform: translateX(-50%);
+      content: "";
+    }
+
+    .heading {
+      margin: .4rem 0 1.45rem;
+      text-align: center;
+      color: var(--dark-red);
+      font-family: "Songti TC", "Noto Serif CJK TC", "PMingLiU", Georgia, serif;
+      font-size: clamp(2rem, 8vw, 3.25rem);
+      font-weight: 600;
+      letter-spacing: .11em;
+      line-height: 1.25;
+    }
+
+    .letter-body {
+      position: relative;
+      min-height: 8rem;
+      font-size: 1.05rem;
+      line-height: 1.85;
+    }
+
+    .letter-body :first-child { margin-top: 0; }
+    .letter-body :last-child { margin-bottom: 0; }
+
+    .close-letter {
+      display: block;
+      margin: 1.35rem auto 0;
+      padding: .55rem .9rem;
+      min-height: 2.75rem;
+      border: 1px solid #976d39;
+      border-radius: 99rem;
+      background: transparent;
+      color: #294733;
+      cursor: pointer;
+    }
+
+    .close-letter:hover { background: #ecce912b; }
+    .close-letter:focus-visible { outline-color: #48694b; }
+
+    [data-phase="open"] .envelope-button {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(9rem) scale(.78);
+      transition: opacity .3s, transform .45s ease;
+    }
+
+    [data-phase="open"] .letter {
+      animation: unfold-paper .62s cubic-bezier(.18,.7,.25,1) both;
+    }
+
+    @keyframes unfold-paper {
+      from { opacity: 0; transform: translateY(-5vh) scale(.81, .58); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (max-width: 360px) {
+      .letter { padding-inline: 1.45rem; }
+    }
+
+    @media (max-height: 460px) and (orientation: landscape) {
+      :root { --envelope-width: min(55vw, 21rem); }
+      .card { padding-block: 2.65rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card" id="card" data-phase="closed">
+    <button type="button" class="envelope-button" id="open-letter" aria-controls="letter" aria-expanded="false">
+      <span class="lining" aria-hidden="true"></span>
+      <span class="insert" aria-hidden="true"></span>
+      <span class="pocket" aria-hidden="true"></span>
+      <span class="flap" aria-hidden="true"></span>
+      <span class="stamp" aria-hidden="true"></span>
+      <span class="seal" aria-hidden="true"></span>
+      <span class="open-label">打開信封</span>
+    </button>
+
+    <article class="letter" id="letter" aria-labelledby="letter-title" hidden>
+      <h1 class="heading" id="letter-title" tabindex="-1">聖誕快樂</h1>
+      <div class="letter-body">
+        <!-- 在這裡寫內文。每一段可用 <p>你的文字</p> 包起來。 -->
+      </div>
+      <button type="button" class="close-letter" id="close-letter">合上信封</button>
+    </article>
+  </main>
+
+  <script>
+    const card = document.getElementById("card");
+    const envelope = document.getElementById("open-letter");
+    const paper = document.getElementById("letter");
+    const heading = document.getElementById("letter-title");
+    const insert = envelope.querySelector(".insert");
+
+    function unfoldLetter() {
+      if (card.dataset.phase !== "opening") return;
+      paper.hidden = false;
+      card.dataset.phase = "open";
+      envelope.setAttribute("aria-expanded", "true");
+      heading.focus({ preventScroll: true });
+      envelope.inert = true;
+    }
+
+    envelope.addEventListener("click", () => {
+      if (card.dataset.phase !== "closed") return;
+      card.dataset.phase = "opening";
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) unfoldLetter();
+    });
+
+    insert.addEventListener("animationend", unfoldLetter);
+    insert.addEventListener("animationcancel", unfoldLetter);
+
+    document.getElementById("close-letter").addEventListener("click", () => {
+      card.dataset.phase = "closed";
+      envelope.inert = false;
+      envelope.setAttribute("aria-expanded", "false");
+      envelope.focus({ preventScroll: true });
+      paper.hidden = true;
+      window.scrollTo(0, 0);
+    });
+  </script>
+</body>
+</html>
